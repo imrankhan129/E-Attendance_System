@@ -9,7 +9,11 @@ import org.springframework.lang.NonNull;
 import org.springframework.lang.Nullable;
 import org.springframework.stereotype.Service;
 
+import com.attendance.system.dao.CourseDao;
 import com.attendance.system.dao.MappingDao;
+import com.attendance.system.dao.SemesterDao;
+import com.attendance.system.dao.SubjectDao;
+import com.attendance.system.dao.UserDao;
 import com.attendance.system.enums.Role;
 import com.attendance.system.model.Course;
 import com.attendance.system.model.Mapping;
@@ -25,6 +29,18 @@ import com.attendance.system.service.UserService;
 
 @Service
 public class MappingServiceImpl implements MappingService {
+    
+	    @Autowired
+    private CourseDao courseDao;
+
+    @Autowired
+    private SemesterDao semesterDao;
+
+    @Autowired
+    private SubjectDao subjectDao;
+
+    @Autowired
+    private UserDao userDao;
 
 	@Autowired
 	private CourseService courseService;
@@ -55,15 +71,42 @@ public class MappingServiceImpl implements MappingService {
 	}
 
 	@Override
-	public ResponseEntity<String> addMapping(@NonNull Mapping mapping) {
-		try {
-			mappingDao.save(mapping);
-			return new ResponseEntity<String>("<p class='text-success'>Mapping Added SuccessFully</p>", HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<String>("<p class='text-danger'>" + e.getMessage() + "</p>",
-					HttpStatus.BAD_REQUEST);
-		}
-	}
+public ResponseEntity<String> addMapping(@NonNull Integer courseId, Integer semesterId, Integer subjectId, Long facultyId) {
+    try {
+        // ✅ Fetch entities by ID from respective repositories
+        Course course = courseDao.findById(courseId)
+                .orElseThrow(() -> new RuntimeException("Course not found"));
+        Semester semester = semesterDao.findById(semesterId)
+                .orElseThrow(() -> new RuntimeException("Semester not found"));
+        Subject subject = subjectDao.findById(subjectId)
+                .orElseThrow(() -> new RuntimeException("Subject not found"));
+        SiteUser faculty = userDao.findById(facultyId)
+                .orElseThrow(() -> new RuntimeException("Faculty not found"));
+
+        // ✅ Create new Mapping instance
+        Mapping mapping = new Mapping();
+        mapping.setCourse(course);
+        mapping.setSemester(semester);
+        mapping.setSubject(subject);
+        mapping.setFaculty(faculty);
+
+        // ✅ Save the mapping (only one per selected semester)
+        mappingDao.save(mapping);
+
+        return new ResponseEntity<>(
+                "<p class='text-success'>Mapping added successfully for the selected semester.</p>",
+                HttpStatus.OK
+        );
+
+    } catch (Exception e) {
+        e.printStackTrace();
+        return new ResponseEntity<>(
+                "<p class='text-danger'>Error: " + e.getMessage() + "</p>",
+                HttpStatus.BAD_REQUEST
+        );
+    }
+}
+
 
 	@Override
 	public ResponseEntity<Integer> deleteMapping(@NonNull Integer mid) {

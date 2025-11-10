@@ -9,7 +9,7 @@ import com.attendance.system.model.Subject;
 
 public interface SubjectService {
 
-	ResponseEntity<String> addSubject(@NonNull Subject subject);
+    ResponseEntity<String> addSubject(String subjectName, Integer courseId, Integer semesterId);
 
 	ResponseEntity<Subject> getSubject(@NonNull Integer sid);
 

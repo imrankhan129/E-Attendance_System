@@ -21,15 +21,31 @@ public class CourseServiceImpl implements CourseService {
 	private CourseDao courseDao;
 
 	@Override
-	public ResponseEntity<String> addCourse(@NonNull Course course) {
-		try {
-			courseDao.save(course);
-			return new ResponseEntity<String>("<p class='text-success'>Faculty Added SuccessFully</p>", HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<String>("<p class='text-danger'>" + e.getMessage() + "</p>",
-					HttpStatus.BAD_REQUEST);
-		}
-	}
+public ResponseEntity<String> addCourse(String courseName) {
+    try {
+        if (courseDao.existsByCourseNameIgnoreCase(courseName)) {
+            return new ResponseEntity<>(
+                "<p class='text-danger'>Course '" + courseName + "' already exists!</p>",
+                HttpStatus.BAD_REQUEST
+            );
+        }
+
+        Course course = new Course();
+        course.setCourseName(courseName);
+        courseDao.save(course);
+
+        return new ResponseEntity<>(
+            "<p class='text-success'>Course '" + courseName + "' added successfully!</p>",
+            HttpStatus.OK
+        );
+    } catch (Exception e) {
+        return new ResponseEntity<>(
+            "<p class='text-danger'>Error: " + e.getMessage() + "</p>",
+            HttpStatus.INTERNAL_SERVER_ERROR
+        );
+    }
+}
+
 
 	@Override
 	public ResponseEntity<List<Course>> getAllCources() {

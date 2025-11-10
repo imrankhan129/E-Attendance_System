@@ -17,42 +17,77 @@ import org.springframework.web.servlet.ModelAndView;
 
 import com.attendance.system.model.Subject;
 import com.attendance.system.service.SubjectService;
+import com.attendance.system.service.CourseService;
+import com.attendance.system.service.SemesterService;
 
 @RestController
 @RequestMapping("subjects")
 public class SubjectController {
 
-	@Autowired
-	private SubjectService subjectService;
+    @Autowired
+    private SubjectService subjectService;
 
-	@RequestMapping
-	public ModelAndView subject() {
-		return new ModelAndView("subjects").addObject("subjectList", subjectService.getAllSubjects().getBody());
-	}
+    @Autowired
+    private CourseService courseService;
 
-	@PostMapping("add")
-	public ResponseEntity<String> addSubject(@NonNull Subject subject) {
-		return subjectService.addSubject(subject);
-	}
+    @Autowired
+    private SemesterService semesterService;
 
-	@GetMapping("get")
-	public ResponseEntity<List<Subject>> getAllSubjects() {
-		return subjectService.getAllSubjects();
-	}
+    /**
+     * Load the Manage Subjects page with all subjects, courses, and semesters
+     */
+    @RequestMapping
+    public ModelAndView subject() {
+        return new ModelAndView("subjects")
+                .addObject("subjectList", subjectService.getAllSubjects().getBody())
+                .addObject("courseList", courseService.getAllCources().getBody())
+                .addObject("semesterList", semesterService.getAllSemesters().getBody());
+    }
 
-	@GetMapping("get/{sid}")
-	public ResponseEntity<Subject> getSubject(@PathVariable @NonNull Integer sid) {
-		return subjectService.getSubject(sid);
-	}
+    /**
+     * Add a new subject linked to a specific course and semester
+     */
+    @PostMapping("add")
+    public ResponseEntity<String> addSubject(
+            @RequestParam("subjectName") String subjectName,
+            @RequestParam("courseId") Integer courseId,
+            @RequestParam("semesterId") Integer semesterId) {
 
-	@PutMapping("update/{sid}")
-	public ResponseEntity<String> updateSubject(@PathVariable @NonNull Integer sid,
-			@RequestParam("updSubject") String subjectName) {
-		return subjectService.updateSubject(sid, subjectName);
-	}
+        return subjectService.addSubject(subjectName, courseId, semesterId);
+    }
 
-	@DeleteMapping("delete/{sid}")
-	public ResponseEntity<Integer> deleteSubject(@PathVariable @NonNull Integer sid) {
-		return subjectService.deleteSubject(sid);
-	}
+    /**
+     * Get all subjects
+     */
+    @GetMapping("get")
+    public ResponseEntity<List<Subject>> getAllSubjects() {
+        return subjectService.getAllSubjects();
+    }
+
+    /**
+     * Get a specific subject by ID
+     */
+    @GetMapping("get/{sid}")
+    public ResponseEntity<Subject> getSubject(@PathVariable @NonNull Integer sid) {
+        return subjectService.getSubject(sid);
+    }
+
+    /**
+     * Update an existing subject name
+     */
+    @PutMapping("update/{sid}")
+    public ResponseEntity<String> updateSubject(
+            @PathVariable @NonNull Integer sid,
+            @RequestParam("updSubject") String subjectName) {
+
+        return subjectService.updateSubject(sid, subjectName);
+    }
+
+    /**
+     * Delete a subject by ID
+     */
+    @DeleteMapping("delete/{sid}")
+    public ResponseEntity<Integer> deleteSubject(@PathVariable @NonNull Integer sid) {
+        return subjectService.deleteSubject(sid);
+    }
 }

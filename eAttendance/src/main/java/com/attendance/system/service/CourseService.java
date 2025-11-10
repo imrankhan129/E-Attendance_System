@@ -9,7 +9,7 @@ import com.attendance.system.model.Course;
 
 public interface CourseService {
 
-	ResponseEntity<String> addCourse(@NonNull Course course);
+	ResponseEntity<String> addCourse(@NonNull String CourseName);
 
 	ResponseEntity<List<Course>> getAllCources();
 

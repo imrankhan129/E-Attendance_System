@@ -32,9 +32,10 @@ public class CourseController {
 	}
 
 	@PostMapping("add")
-	public ResponseEntity<String> addCourse(@NonNull Course course) {
-		return courseService.addCourse(course);
-	}
+public ResponseEntity<String> addCourse(@RequestParam("courseName") String courseName) {
+    return courseService.addCourse(courseName);
+}
+
 	
 	@GetMapping("get")
 	public ResponseEntity<List<Course>> getAllCources(){

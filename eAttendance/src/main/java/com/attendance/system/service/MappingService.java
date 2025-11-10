@@ -16,7 +16,7 @@ public interface MappingService {
 
 	ResponseEntity<MappingWrapper> getAll();
 
-	ResponseEntity<String> addMapping(@NonNull Mapping mapping);
+	ResponseEntity<String> addMapping(@NonNull Integer courseId, Integer semesterId, Integer subjectId, Long facultyId);
 
 	ResponseEntity<Integer> deleteMapping(@NonNull Integer mid);
 

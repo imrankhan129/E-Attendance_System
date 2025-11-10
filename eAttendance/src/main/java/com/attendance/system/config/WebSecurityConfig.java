@@ -16,7 +16,7 @@ import org.springframework.security.config.http.SessionCreationPolicy;
 import org.springframework.security.core.session.SessionRegistry;
 import org.springframework.security.core.session.SessionRegistryImpl;
 import org.springframework.security.core.userdetails.UserDetailsService;
-import org.springframework.security.crypto.bcrypt.BCryptPasswordEncoder;
+import org.springframework.security.crypto.password.NoOpPasswordEncoder;
 import org.springframework.security.web.SecurityFilterChain;
 import org.springframework.security.web.authentication.AuthenticationFailureHandler;
 import org.springframework.security.web.authentication.UsernamePasswordAuthenticationFilter;
@@ -34,103 +34,113 @@ import jakarta.servlet.DispatcherType;
 @EnableMethodSecurity
 public class WebSecurityConfig {
 
-	@Autowired
-	private JwtAuthenticationEntryPoint point;
-	
-	@Autowired
-	private JwtAuthenticationFilter filter;
+    @Autowired
+    private JwtAuthenticationEntryPoint point;
 
-	@Bean
-	HttpSessionEventPublisher httpSessionEventPublisher() {
-		return new HttpSessionEventPublisher();
-	}
+    @Autowired
+    private JwtAuthenticationFilter filter;
 
-	@Bean
-	DaoAuthenticationProvider authenticationProvider() {
-		DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
-		authProvider.setUserDetailsService(userDetailsService());
-		authProvider.setPasswordEncoder(passwordEncoder());
+    // --- Common Beans ---
 
-		return authProvider;
-	}
-	
-	@Bean
-	AuthenticationFailureHandler authenticationFailureHandler() {
-		return new CustomAuthenticationFailureHandler();
-	}
+    @Bean
+    HttpSessionEventPublisher httpSessionEventPublisher() {
+        return new HttpSessionEventPublisher();
+    }
 
-	@Bean
-	AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
-		return http.getSharedObject(AuthenticationManagerBuilder.class).build();
-	}
-	
-	 @Bean
-	SessionRegistry sessionRegistry() {
-		 return new SessionRegistryImpl();
-	}
+    @Bean
+    DaoAuthenticationProvider authenticationProvider() {
+        DaoAuthenticationProvider authProvider = new DaoAuthenticationProvider();
+        authProvider.setUserDetailsService(userDetailsService());
+        authProvider.setPasswordEncoder(passwordEncoder());
+        return authProvider;
+    }
 
-	@Bean
-	UserDetailsService userDetailsService() {
-		return new UserDetailsServiceImpl();
-	}
+    @Bean
+    AuthenticationFailureHandler authenticationFailureHandler() {
+        return new CustomAuthenticationFailureHandler();
+    }
 
-	@Bean
-	BCryptPasswordEncoder passwordEncoder() {
-		return new BCryptPasswordEncoder();
-	}
+    @Bean
+    AuthenticationManager authenticationManager(HttpSecurity http) throws Exception {
+        return http.getSharedObject(AuthenticationManagerBuilder.class).build();
+    }
 
-	@Bean
-	@Order(1)
-	SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
-		http.securityMatcher("/api/**")
-			.csrf(csrf -> csrf.disable())
-			.cors(cors -> cors
-				    .configurationSource(request -> {
-				        CorsConfiguration config = new CorsConfiguration();
-				        config.setAllowedOrigins(Arrays.asList("*"));
-				        config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE"));
-				        config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
-				        return config;
-			}))
-			.authorizeHttpRequests(auth -> auth
-				.requestMatchers("/api/v1/auth/**").permitAll()
-				.anyRequest().authenticated())
-			.exceptionHandling(ex -> ex
-				.authenticationEntryPoint(point))
-			.sessionManagement(session -> session
-				.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
-		http.addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
-		return http.build();
-	}
+    @Bean
+    SessionRegistry sessionRegistry() {
+        return new SessionRegistryImpl();
+    }
 
-	@Bean
-	@Order(2)
-	SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
-		http.authorizeHttpRequests((requests) -> requests
-				.dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
-				.requestMatchers("/components/**","/css/**", "/img/**","/js/**","/vendor/**","/login","/login.jsp","error-404.jsp","error.jsp","webmanifest.json","favicon.ico","/service-worker.js")
-				.permitAll()
-				.requestMatchers("/api/**").denyAll()
-				.anyRequest()
-				.authenticated())
-			.sessionManagement((session) -> session
-				.invalidSessionUrl("/login")
-				.sessionFixation().changeSessionId()
-				.maximumSessions(1)
-//				.maxSessionsPreventsLogin(true)
-				.expiredUrl("/login"))
-			.formLogin((form) -> form
-				.loginPage("/login")
-				.defaultSuccessUrl("/home")
-				.failureHandler(authenticationFailureHandler())
-				.permitAll())
-			.logout((logout) -> logout
-				.logoutUrl("/logout")
-				.logoutSuccessUrl("/login")
-				.deleteCookies("JSESSIONID")
-				.invalidateHttpSession(true)
-				.clearAuthentication(true));
-		return http.build();
-	}
+    @Bean
+    UserDetailsService userDetailsService() {
+        return new UserDetailsServiceImpl();
+    }
 
+    @Bean
+    public org.springframework.security.crypto.password.PasswordEncoder passwordEncoder() {
+        return NoOpPasswordEncoder.getInstance(); // ✅ since your DB passwords are plain text (1234)
+    }
+
+    // --- API Security (JWT) ---
+    @Bean
+    @Order(1)
+    SecurityFilterChain apiSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .securityMatcher("/api/**")
+            .csrf(csrf -> csrf.disable())
+            .cors(cors -> cors.configurationSource(request -> {
+                CorsConfiguration config = new CorsConfiguration();
+                config.setAllowedOrigins(Arrays.asList("*"));
+                config.setAllowedMethods(Arrays.asList("GET", "POST", "PUT", "DELETE"));
+                config.setAllowedHeaders(Arrays.asList("Authorization", "Content-Type"));
+                return config;
+            }))
+            .authorizeHttpRequests(auth -> auth
+                .requestMatchers("/api/v1/auth/**").permitAll()
+                .anyRequest().authenticated())
+            .exceptionHandling(ex -> ex.authenticationEntryPoint(point))
+            .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS));
+
+        http.addFilterBefore(filter, UsernamePasswordAuthenticationFilter.class);
+        return http.build();
+    }
+
+    // --- Web Security (JSP + Session-based login) ---
+    @Bean
+    @Order(2)
+    SecurityFilterChain webSecurityFilterChain(HttpSecurity http) throws Exception {
+        http
+            .authorizeHttpRequests((requests) -> requests
+                .dispatcherTypeMatchers(DispatcherType.FORWARD, DispatcherType.ERROR).permitAll()
+                .requestMatchers(
+                    "/components/**", "/css/**", "/img/**", "/js/**", "/vendor/**",
+                    "/login", "/login.jsp", "/error-404.jsp", "/error.jsp",
+                    "/webmanifest.json", "/favicon.ico", "/service-worker.js"
+                ).permitAll()
+                // ✅ allow login & home temporarily for testing
+                .requestMatchers("/home", "/index.jsp").permitAll()
+                .anyRequest().authenticated()
+            )
+            .sessionManagement((session) -> session
+                .invalidSessionUrl("/login")
+                .sessionFixation().changeSessionId()
+                .maximumSessions(1)
+                .expiredUrl("/login")
+            )
+            .formLogin((form) -> form
+                .loginPage("/login")
+                .loginProcessingUrl("/login") // ✅ ensures form submits here
+                .defaultSuccessUrl("/home", true)
+                .failureHandler(authenticationFailureHandler())
+                .permitAll()
+            )
+            .logout((logout) -> logout
+                .logoutUrl("/logout")
+                .logoutSuccessUrl("/login")
+                .deleteCookies("JSESSIONID")
+                .invalidateHttpSession(true)
+                .clearAuthentication(true)
+            );
+
+        return http.build();
+    }
 }

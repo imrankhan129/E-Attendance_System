@@ -177,7 +177,7 @@
 				</div>
 			</div>
 			<!-- End of Main Content -->
-
+        
 			<!-- Footer -->
 			<jsp:include page="components/footer.jsp"></jsp:include>
 			<!-- End of Footer -->

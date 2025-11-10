@@ -13,4 +13,6 @@ public class QrRequest {
 	private String duration;
 	private String faculty;
 	private String createdAt;
+
+	private String qrCode;
 }

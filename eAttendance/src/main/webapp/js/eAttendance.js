@@ -373,28 +373,40 @@ $(document).on("click", ".delMapping", function() {
 	let csrf = $(this).data("csrf");
 	let element = this;
 	$.confirm({
-		title: '<p><small>Do yo Really Want To Delete?</small>',
-		buttons: {
-			confirm: function() {
-				$.ajax({
-					url: "mapping/delete/" + mid,
-					type: "DELETE",
-					data: { _csrf: csrf },
-					success: function(data) {
-						if (data == 1) {
-							$.alert('Mapping Deleted SuccessFully');
-							$(element).closest("tr").fadeOut();
-						} else {
-							$.alert("Internal Error Can't Delete Mapping");
-						}
-					}
-				});
-			},
-			cancel: function() {
-				$.alert('Operation Aborted!');
-			}
-		}
-	});
+    title: 'Confirm Delete',
+    content: 'Are you sure you want to delete this mapping?',
+    type: 'red',
+    theme: 'modern',
+    buttons: {
+        confirm: {
+            text: 'Delete',
+            btnClass: 'btn-danger',
+            action: function() {
+                $.ajax({
+                    url: "mapping/delete/" + mid,
+                    type: "DELETE",
+                    data: { _csrf: csrf },
+                    success: function(data) {
+                        if (data == 1) {
+                            showToast('✅ Mapping deleted successfully.', 'success');
+                            $(element).closest("tr").fadeOut();
+                        } else {
+                            showToast('⚠️ Internal error: unable to delete mapping.', 'error');
+                        }
+                    },
+                    error: function() {
+                        showToast('❌ Server error: please try again later.', 'error');
+                    }
+                });
+            }
+        },
+        cancel: {
+            text: 'Cancel',
+            btnClass: 'btn-secondary'
+        }
+    }
+});
+
 });
 
 /* Batch Operations */
@@ -572,3 +584,19 @@ $(document).on("click", ".delStudent", function() {
 		}
 	});
 });
+
+function showToast(message, type = 'info') {
+    const toast = document.createElement('div');
+    toast.className = `custom-toast ${type}`;
+    toast.innerText = message;
+    document.body.appendChild(toast);
+
+    // Show animation
+    setTimeout(() => toast.classList.add('show'), 100);
+
+    // Auto remove after 3 seconds
+    setTimeout(() => {
+        toast.classList.remove('show');
+        setTimeout(() => toast.remove(), 300);
+    }, 3000);
+}

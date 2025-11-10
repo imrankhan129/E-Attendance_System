@@ -1,6 +1,5 @@
 package com.attendance.system.service.impl;
 
-import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
 
@@ -10,70 +9,117 @@ import org.springframework.http.ResponseEntity;
 import org.springframework.lang.NonNull;
 import org.springframework.stereotype.Service;
 
+import com.attendance.system.dao.CourseDao;
+import com.attendance.system.dao.SemesterDao;
 import com.attendance.system.dao.SubjectDao;
+import com.attendance.system.model.Course;
+import com.attendance.system.model.Semester;
 import com.attendance.system.model.Subject;
 import com.attendance.system.service.SubjectService;
 
 @Service
 public class SubjectServiceImpl implements SubjectService {
 
-	@Autowired
-	private SubjectDao dao;
+    @Autowired
+    private SubjectDao subjectDao;
 
-	@Override
-	public ResponseEntity<String> addSubject(@NonNull Subject subject) {
-		try {
-			dao.save(subject);
-			return new ResponseEntity<String>("<p class='text-success'>SubjectAdded SuccessFully</p>", HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<String>("<p class='text-danger'>" + e.getMessage() + "</p>",
-					HttpStatus.BAD_REQUEST);
-		}
-	}
+    @Autowired
+    private CourseDao courseDao;
 
-	@SuppressWarnings("null")
-	@Override
-	public ResponseEntity<Subject> getSubject(@NonNull Integer sid) {
-		try {
-			return new ResponseEntity<Subject>(dao.findById(sid).get(), HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<>(null, HttpStatus.NOT_FOUND);
-		}
-	}
+    @Autowired
+    private SemesterDao semesterDao;
 
-	@Override
-	public ResponseEntity<List<Subject>> getAllSubjects() {
-		try {
-			return new ResponseEntity<List<Subject>>(dao.findAll(), HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<List<Subject>>(new ArrayList<>(), HttpStatus.BAD_REQUEST);
-		}
-	}
+    /**
+     * ✅ Add a new subject (linked to one course + one semester)
+     */
+    @Override
+    public ResponseEntity<String> addSubject(@NonNull String subjectName, Integer courseId, Integer semesterId) {
+        try {
+            if (subjectName == null || subjectName.trim().isEmpty()) {
+                return new ResponseEntity<>("<p class='text-danger'>Subject name cannot be empty!</p>", HttpStatus.BAD_REQUEST);
+            }
 
-	@SuppressWarnings("null")
-	@Override
-	public ResponseEntity<String> updateSubject(@NonNull Integer sid, String subjectName) {
-		try {
-			Subject subject = new Subject(sid, subjectName);
-			Subject dbSubject = dao.findById(sid).get();
-			if (Objects.nonNull(subject.getSubjectName()) && !"".equalsIgnoreCase(subject.getSubjectName())) {
-				dbSubject.setSubjectName(subject.getSubjectName());
-			}
-			dao.save(dbSubject);
-			return new ResponseEntity<String>("<p class='text-success'>SubjectUpdated Successfully</p>", HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<String>("<p class='text-danger'>" + e.getMessage() + "</p>",
-					HttpStatus.BAD_REQUEST);
-		}
-	}
+            Course course = courseDao.findById(courseId)
+                    .orElseThrow(() -> new RuntimeException("Course not found"));
 
-	@Override
-	public ResponseEntity<Integer> deleteSubject(@NonNull Integer sid) {
-		try {
-			dao.deleteById(sid);
-			return new ResponseEntity<Integer>(1, HttpStatus.OK);
-		} catch (Exception e) {
-			return new ResponseEntity<Integer>(0, HttpStatus.BAD_REQUEST);
-		}
-	}
+            Semester semester = semesterDao.findById(semesterId)
+                    .orElseThrow(() -> new RuntimeException("Semester not found"));
+
+            // ✅ Prevent duplicate subject in the same course + semester
+            boolean exists = subjectDao.existsBySubjectNameIgnoreCaseAndCourseAndSemester(subjectName.trim(), course, semester);
+            if (exists) {
+                return new ResponseEntity<>("<p class='text-danger'>Subject already exists for this course and semester!</p>", HttpStatus.BAD_REQUEST);
+            }
+
+            Subject subject = new Subject();
+            subject.setSubjectName(subjectName.trim());
+            subject.setCourse(course);
+            subject.setSemester(semester);
+
+            subjectDao.save(subject);
+
+            return new ResponseEntity<>("<p class='text-success'>Subject added successfully!</p>", HttpStatus.OK);
+
+        } catch (Exception e) {
+            return new ResponseEntity<>("<p class='text-danger'>Error: " + e.getMessage() + "</p>", HttpStatus.BAD_REQUEST);
+        }
+    }
+
+    /**
+     * ✅ Update an existing subject
+     */
+    @Override
+    public ResponseEntity<String> updateSubject(@NonNull Integer sid, String subjectName) {
+        try {
+            Subject subject = subjectDao.findById(sid)
+                    .orElseThrow(() -> new RuntimeException("Subject not found"));
+
+            if (subjectName == null || subjectName.trim().isEmpty()) {
+                return ResponseEntity.badRequest().body("<p class='text-danger'>Subject name cannot be empty!</p>");
+            }
+
+            if (!subjectName.trim().equalsIgnoreCase(subject.getSubjectName())) {
+                subject.setSubjectName(subjectName.trim());
+                subjectDao.save(subject);
+                return ResponseEntity.ok("<p class='text-success'>Subject updated successfully!</p>");
+            } else {
+                return ResponseEntity.badRequest().body("<p class='text-warning'>No changes detected!</p>");
+            }
+
+        } catch (Exception e) {
+            return ResponseEntity.badRequest().body("<p class='text-danger'>Error: " + e.getMessage() + "</p>");
+        }
+    }
+
+    /**
+     * ✅ Get all subjects
+     */
+    @Override
+    public ResponseEntity<List<Subject>> getAllSubjects() {
+        List<Subject> list = subjectDao.findAll();
+        return new ResponseEntity<>(list, HttpStatus.OK);
+    }
+
+    /**
+     * ✅ Get subject by ID
+     */
+    @Override
+    public ResponseEntity<Subject> getSubject(@NonNull Integer sid) {
+        return subjectDao.findById(sid)
+                .map(subject -> new ResponseEntity<>(subject, HttpStatus.OK))
+                .orElse(new ResponseEntity<>(HttpStatus.NOT_FOUND));
+    }
+
+    /**
+     * ✅ Delete subject by ID
+     */
+    @Override
+    public ResponseEntity<Integer> deleteSubject(@NonNull Integer sid) {
+        try {
+            subjectDao.deleteById(sid);
+            return new ResponseEntity<>(sid, HttpStatus.OK);
+        } catch (Exception e) {
+            return new ResponseEntity<>(0, HttpStatus.BAD_REQUEST);
+        }
+    }
 }
